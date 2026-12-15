@@ -2,7 +2,7 @@
 
 **Airlock announces an upgrade to a live Stellar contract and makes it wait in public, then rehearses it on the real stored data in one transaction. If the rehearsal passes, the upgrade goes through. If it fails, nothing changes and the rejection stays on-chain as proof.**
 
-[![CI](https://github.com/OWNER/airlock/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/airlock/actions/workflows/ci.yml) <!-- OWNER is set when the repository is created -->
+[![CI](https://github.com/tolgastudent8-maker/airlock/actions/workflows/ci.yml/badge.svg)](https://github.com/tolgastudent8-maker/airlock/actions/workflows/ci.yml)
 
 > **Status: work in progress (Stellar Hacks: Full Orbit, Dec 2026).** The Gate and Simulator contracts, the `airlock` commands and the one-command demo are not in this repository yet. The table below is filled from the demo's own output once it exists. Nothing here is a placeholder for a claim. If a row is empty, that part is not built yet.
 
