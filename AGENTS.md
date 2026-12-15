@@ -35,6 +35,9 @@ Expected: every command exits 0. `cargo test` prints `test result: ok` for each 
 ## Layout
 
 ```
+contracts/types               types, limits and verdict codes shared by Gate and Simulator
+contracts/simulator           drill: rehearses the upgrade, always rolls back, verdict in the error code
+contracts/gate                propose / cancel / launch, timelock, stored status, events
 examples/vault-v1             example vault: admin-gated set, upgrader-gated upgrade
 examples/vault-v2-good        same layout, version 2 (drill passes)
 examples/vault-v2-lost-field  reads a different storage key: balance reads 0 (drill must fail)

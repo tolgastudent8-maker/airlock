@@ -1,6 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
+    "contracts/types",
+    "contracts/simulator",
+    "contracts/gate",
     "examples/vault-v1",
     "examples/vault-v2-good",
     "examples/vault-v2-lost-field",

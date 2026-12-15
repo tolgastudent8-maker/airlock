@@ -1,0 +1,16 @@
+[package]
+name = "airlock-types"
+version = "0.1.0"
+description = "Types and limits shared by the Airlock Gate and Simulator contracts"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

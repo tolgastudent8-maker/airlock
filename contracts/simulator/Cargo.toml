@@ -1,0 +1,18 @@
+[package]
+name = "airlock-simulator"
+version = "0.1.0"
+description = "Airlock Simulator: rehearses an upgrade and always rolls it back"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+airlock-types = { path = "../types" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
