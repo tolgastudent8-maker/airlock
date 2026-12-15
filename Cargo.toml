@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = [
+    "examples/vault-v1",
+    "examples/vault-v2-good",
+    "examples/vault-v2-lost-field",
+    "examples/vault-v2-no-upgrade",
+    "examples/oz-vault",
+]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+soroban-sdk = "=30.0.0"
+# OpenZeppelin Stellar Contracts. The latest crates.io release (0.8.0) depends on
+# soroban-sdk 28; `main` targets soroban-sdk 30. Pinned to an exact commit so builds
+# are reproducible. Switch to a crates.io release once one targets soroban-sdk 30.
+stellar-access = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "a3725b841f2209cb686e7597258b71e852c928f1" }
+stellar-contract-utils = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "a3725b841f2209cb686e7597258b71e852c928f1" }
+stellar-macros = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "a3725b841f2209cb686e7597258b71e852c928f1" }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true

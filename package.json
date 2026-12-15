@@ -1,0 +1,28 @@
+{
+  "name": "airlock",
+  "version": "0.1.0",
+  "description": "Timelocked, drilled contract upgrades for Stellar (Soroban).",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "airlock": "cli/src/main.ts"
+  },
+  "scripts": {
+    "build:contracts": "node scripts/build-contracts.mjs",
+    "test:contracts": "cargo test --workspace",
+    "test": "node --test \"cli/test/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p cli",
+    "airlock": "node cli/src/main.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}
