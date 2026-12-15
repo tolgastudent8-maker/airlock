@@ -53,7 +53,19 @@ Two ways to hold upgrade rights: **gated** (the target's upgrader is the Gate, s
 
 ## Measured limits
 
-_Filled in from measurements with the final Gate. A prototype on testnet fit 42 targets × 3 checks in one transaction. Transaction memory was the limit, not CPU._
+One launch is one transaction, so a fleet must fit one transaction's resources. The Gate enforces: at most **30 targets**, at most **5 checks per target**, and `sum over targets of (2 × checks + 3) ≤ 300`.
+
+| fleet (targets × `Same` checks) | memory used (local, same host) | instructions (local) | testnet launch |
+|---|---|---|---|
+| 1 × 1 | 6% | 1% | |
+| 10 × 3 | 24% | 8% | |
+| 30 × 1 | 43% | 15% | |
+| 30 × 3 | 74% | 27% (testnet simulation: 114M of 400M) | PASS, 30 vaults upgraded: [`7b43c953…`](https://stellar.expert/explorer/testnet/tx/7b43c953ea12041c0d9dc96ac4586c4eb1d68d474c219e9a3c61e588708456f6) |
+| 23 × 5 | 78% | 28% (testnet simulation: 119M) | PASS, 23 vaults: [`cc6299f6…`](https://stellar.expert/explorer/testnet/tx/cc6299f670cc960c8176f00c9158c93928aef8a9b6439a7d1f497e4049163674) |
+
+Percentages are of testnet's per-transaction limits (41,943,040 bytes of memory, 400,000,000 instructions), measured with `cargo test -p airlock-gate measure_launch -- --ignored --nocapture`. Memory is the binding limit. The local meter does not model everything the network does (its own documentation says so); the testnet launches are the proof that these shapes fit.
+
+All or nothing: 29 ready vaults plus 1 vault whose upgrade rights were never given to the Gate → FAIL `102998` (target 29, upgrade refused) and none of the 30 changed: [`ff5675c5…`](https://stellar.expert/explorer/testnet/tx/ff5675c5ffe7dda2cf8031304b65e504f089d055696f8d00a55ce9b06d014d8d).
 
 ## Honesty
 

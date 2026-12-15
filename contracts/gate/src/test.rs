@@ -744,3 +744,154 @@ fn a_drill_too_heavy_for_one_transaction_is_rejected() {
         Err(GateError::DrillTooHeavy)
     );
 }
+
+// ------------------------------------------------------------------ fleet
+
+impl World<'_> {
+    fn gated_vault_holding(&self, balance: i128) -> Address {
+        let v = self.gated_vault();
+        self.e.mock_auths(&[MockAuth {
+            address: &self.owner,
+            invoke: &MockAuthInvoke {
+                contract: &v,
+                fn_name: "set",
+                args: (balance,).into_val(&self.e),
+                sub_invokes: &[],
+            },
+        }]);
+        let _: () = self.e.invoke_contract(
+            &v,
+            &symbol_short!("set"),
+            vec![&self.e, balance.into_val(&self.e)],
+        );
+        self.e.set_auths(&[]);
+        v
+    }
+}
+
+/// The biggest fleet the Gate accepts, with one vault whose upgrade rights were
+/// never handed to the Gate, in last place: nothing is upgraded.
+#[test]
+fn full_fleet_with_one_unready_vault_upgrades_nothing() {
+    let w = world();
+    let mut targets = Vec::new(&w.e);
+    let mut checks = Vec::new(&w.e);
+    for _ in 0..MAX_TARGETS - 1 {
+        targets.push_back(w.gated_vault());
+        checks.push_back(same_balance(&w.e));
+    }
+    let forgotten = w.vault(V1, &Address::generate(&w.e));
+    targets.push_back(forgotten);
+    checks.push_back(same_balance(&w.e));
+    w.e.cost_estimate().budget().reset_unlimited();
+
+    let id = w.propose(&targets, &w.upload(V2_GOOD), &checks);
+    let code = w.launch(id);
+    assert_eq!(code, fail_code(MAX_TARGETS - 1, CHECK_UPGRADE_REFUSED));
+    for t in targets.iter() {
+        assert_eq!((w.version(&t), w.balance(&t)), (1, BALANCE));
+    }
+}
+
+/// The same fleet without the unready vault: every vault is upgraded.
+#[test]
+fn full_ready_fleet_upgrades_every_vault() {
+    let w = world();
+    let mut targets = Vec::new(&w.e);
+    let mut checks = Vec::new(&w.e);
+    for _ in 0..MAX_TARGETS {
+        targets.push_back(w.gated_vault());
+        checks.push_back(same_balance(&w.e));
+    }
+    w.e.cost_estimate().budget().reset_unlimited();
+
+    let id = w.propose(&targets, &w.upload(V2_GOOD), &checks);
+    assert_eq!(w.launch(id), PASS);
+    for t in targets.iter() {
+        assert_eq!((w.version(&t), w.balance(&t)), (2, BALANCE));
+    }
+}
+
+/// Each target has its own check list: here every vault must keep its own
+/// balance (`Becomes` with that vault's value). One wrong expectation in the
+/// middle stops the whole fleet and the code names that vault.
+#[test]
+fn per_target_expectations_stop_the_fleet_at_the_wrong_one() {
+    let w = world();
+    let mut targets = Vec::new(&w.e);
+    let mut checks = Vec::new(&w.e);
+    for i in 0..5i128 {
+        let balance = 100 + i;
+        targets.push_back(w.gated_vault_holding(balance));
+        let expected = if i == 2 { balance + 1 } else { balance };
+        checks.push_back(vec![
+            &w.e,
+            check(&w.e, "get", Rule::Becomes(expected.to_xdr(&w.e))),
+        ]);
+    }
+    let id = w.propose(&targets, &w.upload(V2_GOOD), &checks);
+    assert_eq!(w.launch(id), fail_code(2, 0));
+    for (i, t) in targets.iter().enumerate() {
+        assert_eq!((w.version(&t), w.balance(&t)), (1, 100 + i as i128));
+    }
+}
+
+/// The heaviest proposals the limits allow are accepted.
+#[test]
+fn heaviest_allowed_shapes_are_accepted() {
+    let w = world();
+    let e = &w.e;
+    let h = w.upload(V2_GOOD);
+    for (n, k) in [(MAX_TARGETS, 3), (23, MAX_CHECKS_PER_TARGET)] {
+        let mut list = Vec::new(e);
+        for _ in 0..k {
+            list.push_back(check(e, "get", Rule::Same));
+        }
+        let mut targets = Vec::new(e);
+        let mut checks = Vec::new(e);
+        for _ in 0..n {
+            targets.push_back(Address::generate(e));
+            checks.push_back(list.clone());
+        }
+        assert!(
+            w.try_propose(&targets, &h, &checks, MIN_DELAY).is_ok(),
+            "{n} x {k}"
+        );
+    }
+}
+
+/// Resource use of a full launch (drill + real upgrades) for fleet shapes, on
+/// the same host the network runs. Run with
+/// `cargo test -p airlock-gate measure_launch -- --ignored --nocapture`.
+/// Testnet limits per transaction: 400,000,000 instructions, 41,943,040 bytes of memory.
+#[test]
+#[ignore]
+fn measure_launch_resources() {
+    std::println!("targets x checks | instructions | memory bytes | % cpu | % mem");
+    for (n, k) in [(1u32, 1u32), (10, 3), (30, 1), (30, 3), (23, 5)] {
+        let w = world();
+        w.e.cost_estimate().budget().reset_unlimited();
+        let mut list = Vec::new(&w.e);
+        for _ in 0..k {
+            list.push_back(check(&w.e, "get", Rule::Same));
+        }
+        let mut targets = Vec::new(&w.e);
+        let mut checks = Vec::new(&w.e);
+        for _ in 0..n {
+            targets.push_back(w.gated_vault());
+            checks.push_back(list.clone());
+        }
+        let id = w.propose(&targets, &w.upload(V2_GOOD), &checks);
+        w.wait(MIN_DELAY);
+        w.sign_as(&w.admin, "launch", (id,).into_val(&w.e));
+        assert_eq!(w.gate.launch(&id), PASS);
+        let r = w.e.cost_estimate().resources();
+        std::println!(
+            "{n} x {k} | {} | {} | {:.0} | {:.0}",
+            r.instructions,
+            r.mem_bytes,
+            r.instructions as f64 / 4e8 * 100.0,
+            r.mem_bytes as f64 / 41_943_040.0 * 100.0
+        );
+    }
+}

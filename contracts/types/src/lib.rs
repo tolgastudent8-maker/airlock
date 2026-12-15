@@ -32,9 +32,11 @@ pub const MAX_TARGETS: u32 = 30;
 /// Most checks per target.
 pub const MAX_CHECKS_PER_TARGET: u32 = 5;
 /// Most drill work in one proposal: every target costs `2 * checks + 3` units
-/// (reads before and after, two upgrade calls, one real upgrade). Measured on
-/// testnet with a smaller prototype: 42 targets x 3 checks fit in one
-/// transaction (378 units). The limit keeps a margin below that.
+/// (reads before and after, two upgrade calls, one real upgrade). The heaviest
+/// shapes these limits allow (30 targets x 3 checks, 23 x 5) were launched on
+/// testnet in one transaction each. Measured locally on the same host, they use
+/// 74-78% of a transaction's memory and 27-28% of its instructions (test
+/// `measure_launch_resources`). Memory is the binding limit.
 pub const MAX_DRILL_COST: u32 = 300;
 
 // Check positions must never reach the special slots 98 and 99.
