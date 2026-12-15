@@ -17,6 +17,8 @@ From `npm run demo` in a fresh clone (commit `da1c4ef`, 2026-12-15). Fleet: 5 va
 | FAIL launch: version that loses the balance | [`b42e3768…`](https://stellar.expert/explorer/testnet/tx/b42e376817ab531c537ece1426358a52518ee2e34574b99ddb37762009c7032c) | code 100000 (vault 1, check `get` Same); after: all 5 on v1, balances 100–500 |
 | FAIL launch: version that cannot be upgraded again | [`2941c363…`](https://stellar.expert/explorer/testnet/tx/2941c363d10b5f6f184c914bc41f27e2f866caf49449c1c95efbec9e0d5968ab) | code 100099 (vault 1, not upgradeable); after: all 5 on v1, balances 100–500 |
 | PASS launch: good version, whole fleet | [`893b6d30…`](https://stellar.expert/explorer/testnet/tx/893b6d306c5a0ab649b698bcd276ec19e2e6d660987b3b83111ea2f3e96fdecf) | code 1; after: all 5 on v2, balances 100–500 |
+| Fleet PASS: 30 vaults × 3 checks, one transaction (milestone run, Gate `CB453X4D…`) | [`7b43c953…`](https://stellar.expert/explorer/testnet/tx/7b43c953ea12041c0d9dc96ac4586c4eb1d68d474c219e9a3c61e588708456f6) | all 30 vaults upgraded |
+| Fleet FAIL: 29 ready vaults + 1 not ready (same Gate) | [`ff5675c5…`](https://stellar.expert/explorer/testnet/tx/ff5675c5ffe7dda2cf8031304b65e504f089d055696f8d00a55ce9b06d014d8d) | code 102998 (vault 30 refused); none of the 30 changed |
 | cancel during the waiting period | [`e9c1176f…`](https://stellar.expert/explorer/testnet/tx/e9c1176fe0a8ccbe937d7044da87a65ccb768452401d34a970fdc5c6ec1c95fe) | proposal 4 cancelled |
 
 Proposals: [`9d376b57…`](https://stellar.expert/explorer/testnet/tx/9d376b570f4f1fd55c2020f486a00107465c12df37537b1ed073a0fb306f4e54), [`ed57492e…`](https://stellar.expert/explorer/testnet/tx/ed57492e3b0e3fa57abc5353fca55aadd2820b2adce8d7b8afc64d9a4bd2ac21), [`6844887d…`](https://stellar.expert/explorer/testnet/tx/6844887dc9826e06f285eeb45b78e4e8c7b4bc6a431bcd7b681c7c7ffb12d6e4), [`a5c16587…`](https://stellar.expert/explorer/testnet/tx/a5c1658768e1c0f007d8c6cb207a20b2826fcff8ab7ebeaf6c68223d9ff81fc0). "After" is read by the demo from each vault (`version`, `get`) right after each launch.
@@ -44,7 +46,7 @@ It also cancels a fourth proposal during the waiting period. It prints each step
 Tests:
 
 ```sh
-cargo test --workspace    # contracts (needs the build above)
+cargo test --workspace    # contracts (needs the build above); on Windows-GNU add --exclude oz-vault, see AGENTS.md
 npm test                  # command line
 ```
 
@@ -62,6 +64,12 @@ node cli/src/main.ts cancel --id 1
 ```
 
 `node cli/src/main.ts --help` lists every option. `--json` prints JSON.
+
+## Why
+
+The Stellar Development Foundation's [DeFi security standards](https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices) ask for "timelocks on non-urgent privileged changes", so users can see a change coming and exit. The same post lists "an upgrade path that can replace the contract logic users are trusting" among the controls to document. A Soroban upgrade is one call: `update_current_contract_wasm`. Nothing in the protocol makes it wait, and nothing checks that the new code still reads the old data.
+
+Airlock makes both happen on-chain: the wait (the Gate will not launch before the ETA) and the check (the drill runs in the launch transaction itself, not in a script someone may skip).
 
 ## How mainnet contracts are upgraded today (`airlock scan`)
 
@@ -114,6 +122,28 @@ A FAIL is not a failed transaction: the launch succeeds, nothing changes on the 
 | `2` | the drill did not return a verdict |
 
 Two ways to hold upgrade rights: **gated** (the target's upgrader is the Gate, so no upgrade can skip the waiting period and the drill) or **signer** (the upgrader is the Gate's admin account, which signs the launch transaction; the target is not changed, but that account can still upgrade without the Gate). Signer mode is `launch --upgrader-signs`. Testnet, on a Gate from an earlier demo run ([`CDIIFAHL…`](https://stellar.expert/explorer/testnet/contract/CDIIFAHLP5PB5BKA5JQ6YHN4OX6KSFDIGARLX2DI7WC3NKJ7KSTXZV6Y)): lost-field version FAIL [`3c21aff0…`](https://stellar.expert/explorer/testnet/tx/3c21aff0e64bdbea0330fa617629c717fa78873a8ebd4060ede402aeebe5a748), good version PASS [`36f8a019…`](https://stellar.expert/explorer/testnet/tx/36f8a019154663e6cf51b4927bbad5e62995d91147342c73ea101028a466d5cb). Targets with an `upgrade(new_wasm_hash, operator)` function, like OpenZeppelin's `Upgradeable`, are called with `WithOperator(..)`.
+
+## Security model
+
+- Only the Gate's admin can `propose`, `cancel` and `launch`. The admin is a Stellar address, so it can be a multisig contract account; we have only tested it with a plain account.
+- `launch` fails before the ETA. The ETA is fixed at `propose`: `now + delay`, with `delay` at least the Gate's `min_delay` (set once, at deployment) and at most 90 days.
+- The checks and expected values are fixed at `propose`: stored with the proposal (`airlock status` shows them), and their SHA-256 is in the `proposed` event. To weaken them, the admin has to cancel and propose again, which restarts the wait in public.
+- In gated mode the target's upgrader is the Gate, so the target cannot be upgraded without the wait and the drill. In signer mode the upgrader account can still upgrade the target directly; Airlock then only adds a public record and the drill when it is used.
+- The Gate is not upgradeable. The Simulator holds no state and always returns an error, so everything it does is rolled back.
+
+**Waiting period: our recommendation.** The SDF post asks for a timelock but gives no duration. We suggest at least **48 hours** for contracts that hold user funds, so that users in every time zone have a working day to notice and exit, and longer for changes users cannot undo. This is our suggestion, not an SDF rule. The demo uses 20 seconds only so that it finishes in minutes.
+
+## Similar tools
+
+| tool | wait before upgrade | checks the stored data after the new code | on-chain verdict |
+|---|---|---|---|
+| OpenZeppelin `Upgradeable` / `Upgrader` | no | no; its docs list "checking for storage consistency" as a check it does not do | no |
+| OpenZeppelin [`stellar-upgrader-cli`](https://github.com/OpenZeppelin/stellar-upgrader-cli) | no | no; before the upgrade it checks for a constructor, an `upgrade` function and a higher version number | no |
+| OpenZeppelin timelock controller / governance timelock | yes | no | no |
+| [`soroban-upgrade-manager`](https://github.com/ogenyialice120/soroban-upgrade-manager) | yes, after a vote | no; its README recommends a separate compatibility check | no |
+| **Airlock** | yes | yes, in the launch transaction, against the checks fixed at propose | yes: event and stored status |
+
+A rehearsal like this can also be run off-chain with RPC simulation. What Airlock adds is that it is enforced: the real upgrade cannot happen in a launch unless the drill in that same transaction passed.
 
 ## Measured limits
 

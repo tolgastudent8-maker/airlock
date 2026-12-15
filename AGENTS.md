@@ -10,6 +10,14 @@ Instructions for a coding agent (or a person) setting this repository up from sc
 | Stellar CLI | 30.0.1 | `stellar --version` |
 | Node.js | 22.18 or newer (runs `.ts` files directly) | `node --version` |
 
+Install, if missing:
+
+```sh
+rustup toolchain install 1.100.1 && rustup target add wasm32v1-none --toolchain 1.100.1
+# Stellar CLI 30.0.1: download the binary for your OS from
+# https://github.com/stellar/stellar-cli/releases/tag/v30.0.1 (or: cargo install --locked stellar-cli@30.0.1)
+```
+
 ## Build and test, in this order
 
 ```sh
@@ -31,6 +39,30 @@ npm run demo
 ```
 
 Expected: about 3 minutes, about 30 transactions, last lines `DEMO PASSED: ...` and `wrote demo-result.json`, exit code 0. It needs network access to `soroban-testnet.stellar.org` and friendbot. Set `AIRLOCK_SOURCE=<identity>` to use an existing funded `stellar keys` identity instead of creating `airlock-demo-<timestamp>`. Optional: `AIRLOCK_DEMO_FLEET` (vaults, default 5), `AIRLOCK_DEMO_DELAY` (timelock seconds, default 20).
+
+## Using Airlock with your own contract (testnet)
+
+The demo does all of this in code (`scripts/demo.mjs`). The commands below are POSIX sh. The same commands were run one by one on 2026-12-15 (from PowerShell, so not this exact script; launch [`fb2c3352…`](https://stellar.expert/explorer/testnet/tx/fb2c3352ad4a5c23c0925fd2f4843e54dc651b878dc54779f37cde5e08911c01)). By hand, with a funded identity `me` (`stellar keys generate me --network testnet --fund`):
+
+```sh
+W=target/wasm32v1-none/release
+ME=$(stellar keys address me)
+SIM=$(stellar contract deploy --wasm $W/airlock_simulator.wasm --source-account me --network testnet)
+GATE=$(stellar contract deploy --wasm $W/airlock_gate.wasm --source-account me --network testnet -- \
+  --admin $ME --simulator $SIM --min_delay 30)
+# a target whose upgrader is the Gate (gated mode); here the example vault
+VAULT=$(stellar contract deploy --wasm $W/vault_v1.wasm --source-account me --network testnet -- --admin $ME --upgrader $GATE)
+stellar contract invoke --id $VAULT --source-account me --network testnet -- set --balance 500
+NEW=$(stellar contract upload --wasm $W/vault_v2_good.wasm --source-account me --network testnet)
+
+export AIRLOCK_GATE=$GATE AIRLOCK_SOURCE=me
+node cli/src/main.ts propose --targets $VAULT --wasm-hash $NEW --delay 30 --checks get=same,version=becomes:u32:2
+sleep 40
+node cli/src/main.ts launch --id 1      # prints PASS or FAIL and the transaction link
+node cli/src/main.ts status --id 1
+```
+
+Expected: `propose` prints `proposed: 1` and the proposal; `launch` prints `PASS: every target passed every check ...`; `stellar contract invoke --id $VAULT --source-account me --network testnet -- version` then prints `2`. Launch the proposal with `node cli/src/main.ts`, not with `stellar contract invoke` (see the traps below). If `launch` says the proposal is too early, wait and run it again.
 
 ## Mainnet report (read-only)
 
