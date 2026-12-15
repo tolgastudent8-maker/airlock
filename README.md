@@ -8,13 +8,20 @@
 
 ## Live on testnet
 
-| what | contract ID / tx hash | link |
+From `npm run demo` in a fresh clone (commit `da1c4ef`, 2026-12-15). Fleet: 5 vaults holding 100, 200, 300, 400, 500; upgrader of each is the Gate.
+
+| what | contract ID / tx hash | result |
 |---|---|---|
-| Gate | _not deployed yet_ | |
-| Simulator | _not deployed yet_ | |
-| PASS launch (fleet upgraded) | _not run yet_ | |
-| FAIL launch (data loss caught) | _not run yet_ | |
-| FAIL launch (would become non-upgradeable) | _not run yet_ | |
+| Gate | [`CAAHPM36VOODUSOL3BYRQQ365FGJAVRYZGANYJCW7JZKCFFSYXYJUYVT`](https://stellar.expert/explorer/testnet/contract/CAAHPM36VOODUSOL3BYRQQ365FGJAVRYZGANYJCW7JZKCFFSYXYJUYVT) | admin: the demo account, minimum delay 20 s |
+| Simulator | [`CC7MTCEGO5G655GYNLF45LOOL3MCL7LHYDBHPGWG7YCHQNBAFHDQUGHC`](https://stellar.expert/explorer/testnet/contract/CC7MTCEGO5G655GYNLF45LOOL3MCL7LHYDBHPGWG7YCHQNBAFHDQUGHC) | |
+| FAIL launch: version that loses the balance | [`b42e3768…`](https://stellar.expert/explorer/testnet/tx/b42e376817ab531c537ece1426358a52518ee2e34574b99ddb37762009c7032c) | code 100000 (vault 1, check `get` Same); after: all 5 on v1, balances 100–500 |
+| FAIL launch: version that cannot be upgraded again | [`2941c363…`](https://stellar.expert/explorer/testnet/tx/2941c363d10b5f6f184c914bc41f27e2f866caf49449c1c95efbec9e0d5968ab) | code 100099 (vault 1, not upgradeable); after: all 5 on v1, balances 100–500 |
+| PASS launch: good version, whole fleet | [`893b6d30…`](https://stellar.expert/explorer/testnet/tx/893b6d306c5a0ab649b698bcd276ec19e2e6d660987b3b83111ea2f3e96fdecf) | code 1; after: all 5 on v2, balances 100–500 |
+| cancel during the waiting period | [`e9c1176f…`](https://stellar.expert/explorer/testnet/tx/e9c1176fe0a8ccbe937d7044da87a65ccb768452401d34a970fdc5c6ec1c95fe) | proposal 4 cancelled |
+
+Proposals: [`9d376b57…`](https://stellar.expert/explorer/testnet/tx/9d376b570f4f1fd55c2020f486a00107465c12df37537b1ed073a0fb306f4e54), [`ed57492e…`](https://stellar.expert/explorer/testnet/tx/ed57492e3b0e3fa57abc5353fca55aadd2820b2adce8d7b8afc64d9a4bd2ac21), [`6844887d…`](https://stellar.expert/explorer/testnet/tx/6844887dc9826e06f285eeb45b78e4e8c7b4bc6a431bcd7b681c7c7ffb12d6e4), [`a5c16587…`](https://stellar.expert/explorer/testnet/tx/a5c1658768e1c0f007d8c6cb207a20b2826fcff8ab7ebeaf6c68223d9ff81fc0). "After" is read by the demo from each vault (`version`, `get`) right after each launch.
+
+> **Reading a FAIL in an explorer.** A FAIL launch is a successful transaction. Because the drill touched the vaults before it was rolled back, the transaction's metadata lists the vaults' entries as "updated", with the same content as before. Read the vault's `version` or its code hash to see that nothing changed.
 
 ## How to run
 
