@@ -37,6 +37,28 @@ export class SimulationError extends Error {
   }
 }
 
+/**
+ * Runs `fn`, retrying up to `attempts` times when the error message matches
+ * `transient`. On 2026-12-15 the public testnet RPC once answered "Account not
+ * found" for a funded account in the middle of a demo run; the next call worked.
+ */
+export async function withRetry<T>(
+  fn: () => Promise<T>,
+  transient: RegExp,
+  attempts = 4,
+  waitMs = 2000,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (i >= attempts || !transient.test((err as Error).message)) throw err;
+      await sleep(waitMs * i);
+    }
+  }
+}
+
 export class Chain {
   readonly server: rpc.Server;
   readonly network: NetworkConfig;
@@ -53,7 +75,7 @@ export class Chain {
   }
 
   private async build(op: xdr.Operation): Promise<Transaction> {
-    const account = await this.server.getAccount(this.source);
+    const account = await withRetry(() => this.server.getAccount(this.source), /Account not found/);
     return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: this.network.passphrase })
       .addOperation(op)
       .setTimeout(120)

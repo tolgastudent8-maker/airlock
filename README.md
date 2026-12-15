@@ -41,6 +41,8 @@ The demo creates a throwaway testnet account in the Stellar CLI key store and fu
 2. a version that cannot be upgraded again: **FAIL**, nothing changes;
 3. a good version: **PASS**, all 5 vaults on v2, balances kept.
 
+For a screen recording, `npm run demo -- --present` runs the same steps with scene titles, a pause after each scene (press Enter), a countdown and fleet tables.
+
 It also cancels a fourth proposal during the waiting period. It prints each step's transaction with an explorer link, reads every vault's version and balance after each launch, and ends with `DEMO PASSED` only if all of that holds. Airlock never sees the account's secret key: transactions are signed by `stellar tx sign`.
 
 Tests:

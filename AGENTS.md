@@ -38,7 +38,7 @@ Expected: every command exits 0. `cargo test` prints `test result: ok` for each 
 npm run demo
 ```
 
-Expected: about 3 minutes, about 30 transactions, last lines `DEMO PASSED: ...` and `wrote demo-result.json`, exit code 0. It needs network access to `soroban-testnet.stellar.org` and friendbot. Set `AIRLOCK_SOURCE=<identity>` to use an existing funded `stellar keys` identity instead of creating `airlock-demo-<timestamp>`. Optional: `AIRLOCK_DEMO_FLEET` (vaults, default 5), `AIRLOCK_DEMO_DELAY` (timelock seconds, default 20).
+Expected: about 3 minutes, about 30 transactions, last lines `DEMO PASSED: ...` and `wrote demo-result.json`, exit code 0. It needs network access to `soroban-testnet.stellar.org` and friendbot. Set `AIRLOCK_SOURCE=<identity>` to use an existing funded `stellar keys` identity instead of creating `airlock-demo-<timestamp>`. Optional: `AIRLOCK_DEMO_FLEET` (vaults, default 5), `AIRLOCK_DEMO_DELAY` (timelock seconds, default 20). `npm run demo -- --present` is the same run for a screen recording; it waits for Enter after each scene (4 s when stdin is not a terminal).
 
 ## Using Airlock with your own contract (testnet)
 
