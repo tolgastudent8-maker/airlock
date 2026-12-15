@@ -70,6 +70,9 @@ status:   --id <n>
 cancel:   --id <n>
 launch:   --id <n> [--upgrader-signs]
           --upgrader-signs: the targets' upgrader is the signing account, not the Gate
+scan:     [--start-ledger <n>] [--end-ledger <n>] [--out <file>] [--json]
+          reads mainnet only (AIRLOCK_SCAN_RPC_URL, AIRLOCK_SCAN_HORIZON_URL); no key needed.
+          default window: everything the RPC keeps (about 7 days). Writes scan-result.json.
 
 Network: testnet only (STELLAR_RPC_URL, STELLAR_NETWORK_PASSPHRASE).
 

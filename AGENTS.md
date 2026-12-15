@@ -32,6 +32,14 @@ npm run demo
 
 Expected: about 3 minutes, about 30 transactions, last lines `DEMO PASSED: ...` and `wrote demo-result.json`, exit code 0. It needs network access to `soroban-testnet.stellar.org` and friendbot. Set `AIRLOCK_SOURCE=<identity>` to use an existing funded `stellar keys` identity instead of creating `airlock-demo-<timestamp>`. Optional: `AIRLOCK_DEMO_FLEET` (vaults, default 5), `AIRLOCK_DEMO_DELAY` (timelock seconds, default 20).
 
+## Mainnet report (read-only)
+
+```sh
+node cli/src/main.ts scan
+```
+
+Expected: progress lines on stderr, then a table of upgrade routes and a "What it cannot see" list, exit code 0, and `scan-result.json` written. No key is used. The public RPC rate-limits (HTTP 429); `scan` waits and retries. Override the endpoints with `AIRLOCK_SCAN_RPC_URL` and `AIRLOCK_SCAN_HORIZON_URL`.
+
 ## Known traps
 
 - **Build wasm with `stellar contract build`, not `cargo build --target wasm32v1-none`.** soroban-sdk 30 rejects the plain cargo build. Tests read the built `.wasm` files with `include_bytes!`, so they fail until `stellar contract build` has run.
@@ -55,6 +63,7 @@ cli/src/chain.ts              simulate, tune, sign (via `stellar tx sign`), send
 cli/src/gate.ts               Gate operations: propose, get, cancel, launch
 cli/src/scval.ts              encoding of checks, call styles, proposals, verdict codes
 cli/src/commands.ts           the `airlock` commands; cli/src/main.ts is the entry point
+cli/src/scan.ts               `airlock scan`: read-only mainnet report, retries on HTTP 429
 scripts/demo.mjs              one-command testnet demo
 scripts/build-contracts.mjs   runs `stellar contract build`
 ```

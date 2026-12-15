@@ -7,3 +7,4 @@ test_snapshots/
 # Private hand-over notes for the developer, not part of the product.
 devir-notlari/
 demo-result.json
+scan-result.json

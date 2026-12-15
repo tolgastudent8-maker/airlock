@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/tolgastudent8-maker/airlock/actions/workflows/ci.yml/badge.svg)](https://github.com/tolgastudent8-maker/airlock/actions/workflows/ci.yml)
 
-> **Status: work in progress (Stellar Hacks: Full Orbit, Dec 2026).** Built so far: the Gate and Simulator contracts, the `airlock` commands `propose`, `status`, `cancel` and `launch`, and the one-command demo. Not built yet: `airlock scan`. The table below is copied from the demo's own output (`npm run demo`).
+> **Status: work in progress (Stellar Hacks: Full Orbit, Dec 2026).** Built: the Gate and Simulator contracts, the `airlock` commands `propose`, `status`, `cancel`, `launch` and `scan`, and the one-command demo. The table below is copied from the demo's own output (`npm run demo`).
 
 ## Live on testnet
 
@@ -62,6 +62,36 @@ node cli/src/main.ts cancel --id 1
 ```
 
 `node cli/src/main.ts --help` lists every option. `--json` prints JSON.
+
+## How mainnet contracts are upgraded today (`airlock scan`)
+
+```sh
+node cli/src/main.ts scan     # mainnet, read-only, no key; about 1 minute
+```
+
+`scan` reads every contract upgrade (`executable_update` event) that the public mainnet RPC still keeps, about the last 7 days. For each one it reads how the call reached the contract and who signed for it. For an account that signed, it reads the account's signers from Horizon. It writes per-transaction data to `scan-result.json`. It only reads: no key, no transaction.
+
+Run on 2026-12-15, ledgers 65892764–66013703 (2026-12-08 18:37 to 2026-12-15 18:36 UTC):
+
+| how the upgrade was authorized | transactions | contracts |
+|---|---|---|
+| an account where one key is enough, calling the contract directly | 9 of 37 (24.3%) | 8 |
+| an account that needs several signatures, calling directly | 6 (16.2%) | 6 |
+| a contract account (smart wallet or multisig contract), calling directly | 17 (45.9%) | 17 |
+| through another contract (for example an `execute` or `batch` function) | 3 (8.1%) | 2 |
+| no signature listed (the contract's own rule allowed the call) | 2 (5.4%) | 2 |
+
+37 upgrades, 35 contracts. 18 of the 37 were contract accounts upgrading their own code. There were 21 distinct old→new code changes; 7 went to more than one contract, and the largest went to 9.
+
+In this window, 9 of 37 upgrades went straight to the contract on one key, with nothing in between. That is the case Airlock is for. Read these numbers for what they are:
+
+- They come from one week. A single team upgrading many contracts at once can change them a lot, so run `scan` yourself.
+- A contract account counts as one signer. Its own rules (how many keys, any delay) are not read.
+- A delay built into the upgraded contract itself, or a key shared off-chain, is not visible.
+- Test contracts count like any other. Balances are not measured.
+- "One key is enough" is read from Horizon at scan time, not at upgrade time.
+
+`scan` says who authorized an upgrade and how. It does not say any contract is safe or unsafe.
 
 ---
 
