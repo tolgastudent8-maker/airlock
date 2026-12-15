@@ -4,7 +4,7 @@ export const COMMANDS = ['propose', 'status', 'cancel', 'launch', 'scan'] as con
 export type Command = (typeof COMMANDS)[number];
 
 /** Flags that never take a value, so `--yes extra` keeps `extra` as a positional. */
-export const BOOLEAN_FLAGS: ReadonlySet<string> = new Set(['yes', 'json', 'help']);
+export const BOOLEAN_FLAGS: ReadonlySet<string> = new Set(['yes', 'json', 'help', 'upgrader-signs']);
 
 export type Parsed =
   | { kind: 'help' }
@@ -53,6 +53,25 @@ Commands:
   cancel    cancel a pending proposal
   launch    after the ETA: drill in one transaction, upgrade only if it passes
   scan      read-only mainnet report: who upgraded contracts, with what authority
+
+Every command except scan:
+  --gate <C...>       Gate contract (or AIRLOCK_GATE)
+  --source <name>     a "stellar keys" identity that signs (or AIRLOCK_SOURCE).
+                      Airlock never sees the secret key: "stellar tx sign" signs.
+  --json              print JSON
+
+propose:  --targets <C...,C...> --wasm-hash <hex> --delay <seconds>
+          [--checks <list>] [--operator <address>]
+          checks: comma-separated <function>=<rule>, rule is one of
+            same | succeeds | becomes:<u32|i32|u64|i64|u128|i128|bool|symbol|string|address>:<value>
+          example: --checks get=same,version=becomes:u32:2
+          --operator: the target's upgrade takes (hash, operator), as in OpenZeppelin Upgradeable
+status:   --id <n>
+cancel:   --id <n>
+launch:   --id <n> [--upgrader-signs]
+          --upgrader-signs: the targets' upgrader is the signing account, not the Gate
+
+Network: testnet only (STELLAR_RPC_URL, STELLAR_NETWORK_PASSPHRASE).
 
 Options:
   -h, --help      show this help

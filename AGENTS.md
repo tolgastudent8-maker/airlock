@@ -24,11 +24,19 @@ npm test
 
 Expected: every command exits 0. `cargo test` prints `test result: ok` for each crate. `npm test` reports `fail 0`.
 
+## Demo on testnet
+
+```sh
+npm run demo
+```
+
+Expected: about 3 minutes, about 30 transactions, last lines `DEMO PASSED: ...` and `wrote demo-result.json`, exit code 0. It needs network access to `soroban-testnet.stellar.org` and friendbot. Set `AIRLOCK_SOURCE=<identity>` to use an existing funded `stellar keys` identity instead of creating `airlock-demo-<timestamp>`. Optional: `AIRLOCK_DEMO_FLEET` (vaults, default 5), `AIRLOCK_DEMO_DELAY` (timelock seconds, default 20).
+
 ## Known traps
 
 - **Build wasm with `stellar contract build`, not `cargo build --target wasm32v1-none`.** soroban-sdk 30 rejects the plain cargo build. Tests read the built `.wasm` files with `include_bytes!`, so they fail until `stellar contract build` has run.
 - **Windows with the GNU toolchain:** `cargo test` cannot link the OpenZeppelin crates as native libraries ("export ordinal too large"). Run `cargo test --workspace --exclude oz-vault` there. CI runs on Linux and tests everything. The wasm build is not affected.
-- **Drill transactions need tuning after simulation** (see `cli/src/tx.ts`). Simulation reports `write_bytes = 0`, because the drill's writes are rolled back, and it does not record `require_auth` calls inside the rolled-back drill. The CLI raises `write_bytes` and the resource fee, and it adds the source-account auth entries itself. If you call the contracts with plain `stellar contract invoke`, drill transactions fail on-chain with `ResourceLimitExceeded`.
+- **Drill transactions need tuning after simulation** (see `cli/src/tx.ts`). Simulation reports `write_bytes = 0`, because the drill's writes are rolled back, and it does not record `require_auth` calls inside the rolled-back drill. The CLI raises `write_bytes` and the resource fee, and in signer mode it adds the auth entry itself: `launch` with the `upgrade` calls nested under it (separate entries are rejected when the admin is also the upgrader). If you call the contracts with plain `stellar contract invoke`, drill transactions fail on-chain with `ResourceLimitExceeded`.
 - Testnet only. Nothing in this repository writes to mainnet. `airlock scan` only reads mainnet.
 - Never put a secret key in a file. Use `stellar keys` identity names.
 
@@ -43,6 +51,10 @@ examples/vault-v2-good        same layout, version 2 (drill passes)
 examples/vault-v2-lost-field  reads a different storage key: balance reads 0 (drill must fail)
 examples/vault-v2-no-upgrade  no upgrade function (drill must fail)
 examples/oz-vault             OpenZeppelin Upgradeable, unmodified
-cli/                          `airlock` command line (TypeScript, run by Node directly)
-scripts/                      build helpers
+cli/src/chain.ts              simulate, tune, sign (via `stellar tx sign`), send, wait
+cli/src/gate.ts               Gate operations: propose, get, cancel, launch
+cli/src/scval.ts              encoding of checks, call styles, proposals, verdict codes
+cli/src/commands.ts           the `airlock` commands; cli/src/main.ts is the entry point
+scripts/demo.mjs              one-command testnet demo
+scripts/build-contracts.mjs   runs `stellar contract build`
 ```

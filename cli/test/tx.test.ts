@@ -6,6 +6,7 @@ import {
   TX_MAX_WRITE_BYTES,
   WRITE_BYTES_PER_RW_ENTRY,
   drillResourcePlan,
+  adminUpgraderLaunchAuth,
   sourceAccountUpgradeAuth,
 } from '../src/tx.ts';
 
@@ -52,4 +53,19 @@ test('source-account auth entries match what the network accepted on testnet', (
 
 test('auth entry count must be positive', () => {
   assert.throws(() => sourceAccountUpgradeAuth(TARGET, [], 0), RangeError);
+});
+
+test('signer mode nests the upgrade calls under the admin launch entry', () => {
+  const gate = 'CB453X4DMC2ZFVHVUIFILXRTUZKIF6R7CHJBK2J3AZCB2R475S7IOH3H';
+  const args = [nativeToScVal(7n, { type: 'u64' })];
+  const upgrade = [xdr.ScVal.scvBytes(Buffer.alloc(32, 1))];
+  const entry = adminUpgraderLaunchAuth(gate, args, [TARGET, TARGET], upgrade, 3);
+  const tree = JSON.parse(JSON.stringify(entry.rootInvocation, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)));
+  assert.equal(tree.function.contract_fn.function_name, 'launch');
+  assert.equal(tree.function.contract_fn.contract_address, gate);
+  assert.equal(tree.sub_invocations.length, 6);
+  assert.equal(tree.sub_invocations[0].function.contract_fn.function_name, 'upgrade');
+  assert.equal(tree.sub_invocations[0].function.contract_fn.contract_address, TARGET);
+  assert.equal(entry.credentials.constructor.name, 'SorobanCredentialsSourceAccount');
+  assert.throws(() => adminUpgraderLaunchAuth(gate, args, [TARGET], upgrade, 0), RangeError);
 });

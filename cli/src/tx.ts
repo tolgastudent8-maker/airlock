@@ -57,21 +57,50 @@ export function sourceAccountUpgradeAuth(target: string, upgradeArgs: xdr.ScVal[
   if (!Number.isInteger(count) || count < 1) {
     throw new RangeError(`count must be a positive integer, got ${count}`);
   }
-  const invocation = new xdr.SorobanAuthorizedInvocation({
+  return Array.from({ length: count }, () => sourceAccountCallAuth(target, 'upgrade', upgradeArgs));
+}
+
+/** One auth entry: the transaction's source account authorizes `contract.fn(args)`. */
+export function sourceAccountCallAuth(contract: string, fn: string, args: xdr.ScVal[]): xdr.SorobanAuthorizationEntry {
+  return new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+    rootInvocation: invocation(contract, fn, args),
+  });
+}
+
+function invocation(contract: string, fn: string, args: xdr.ScVal[], subInvocations: xdr.SorobanAuthorizedInvocation[] = []): xdr.SorobanAuthorizedInvocation {
+  return new xdr.SorobanAuthorizedInvocation({
     function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
       new xdr.InvokeContractArgs({
-        contractAddress: Address.fromString(target).toScAddress(),
-        functionName: 'upgrade',
-        args: upgradeArgs,
+        contractAddress: Address.fromString(contract).toScAddress(),
+        functionName: fn,
+        args,
       }),
     ),
-    subInvocations: [],
+    subInvocations,
   });
-  return Array.from(
-    { length: count },
-    () => new xdr.SorobanAuthorizationEntry({
-      credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
-      rootInvocation: invocation,
-    }),
-  );
+}
+
+/**
+ * Signer mode with the Gate's admin as the targets' upgrader: one auth entry for
+ * `gate.launch(id)` whose sub-invocations are the `upgrade` calls the launch makes
+ * (`perTarget` per target). Measured on testnet (2026-12-15): when the same account
+ * authorizes `launch`, separate entries for the nested `upgrade` calls are rejected
+ * (verdict 98); nested under `launch` they are accepted.
+ */
+export function adminUpgraderLaunchAuth(
+  gate: string,
+  launchArgs: xdr.ScVal[],
+  targets: string[],
+  upgradeArgs: xdr.ScVal[],
+  perTarget: number,
+): xdr.SorobanAuthorizationEntry {
+  if (!Number.isInteger(perTarget) || perTarget < 1) {
+    throw new RangeError(`perTarget must be a positive integer, got ${perTarget}`);
+  }
+  const upgrades = targets.flatMap((t) => Array.from({ length: perTarget }, () => invocation(t, 'upgrade', upgradeArgs)));
+  return new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+    rootInvocation: invocation(gate, 'launch', launchArgs, upgrades),
+  });
 }

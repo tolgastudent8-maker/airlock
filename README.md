@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/tolgastudent8-maker/airlock/actions/workflows/ci.yml/badge.svg)](https://github.com/tolgastudent8-maker/airlock/actions/workflows/ci.yml)
 
-> **Status: work in progress (Stellar Hacks: Full Orbit, Dec 2026).** The Gate and Simulator contracts are in `contracts/` with their tests. The `airlock` commands and the one-command demo are not in this repository yet. The table below is filled from the demo's own output once it exists. Nothing here is a placeholder for a claim. If a row is empty, that part is not built yet.
+> **Status: work in progress (Stellar Hacks: Full Orbit, Dec 2026).** Built so far: the Gate and Simulator contracts, the `airlock` commands `propose`, `status`, `cancel` and `launch`, and the one-command demo. Not built yet: `airlock scan`. The table below is copied from the demo's own output (`npm run demo`).
 
 ## Live on testnet
 
@@ -22,12 +22,39 @@ Prerequisites: Rust 1.100.1 with the `wasm32v1-none` target, [Stellar CLI 30.0.1
 
 ```sh
 npm ci
-npm run build:contracts   # stellar contract build — must run before the tests
-cargo test --workspace
-npm test
+npm run build:contracts   # stellar contract build — must run before the tests and the demo
+npm run demo              # testnet, about 3 minutes
+```
+
+The demo creates a throwaway testnet account in the Stellar CLI key store and funds it from friendbot. It deploys the Simulator, the Gate and 5 example vaults whose upgrader is the Gate, with a balance in each, then proposes three upgrades to the whole fleet and waits out a 20-second timelock:
+
+1. a version that loses the balance: **FAIL**, every vault still on v1 with its balance;
+2. a version that cannot be upgraded again: **FAIL**, nothing changes;
+3. a good version: **PASS**, all 5 vaults on v2, balances kept.
+
+It also cancels a fourth proposal during the waiting period. It prints each step's transaction with an explorer link, reads every vault's version and balance after each launch, and ends with `DEMO PASSED` only if all of that holds. Airlock never sees the account's secret key: transactions are signed by `stellar tx sign`.
+
+Tests:
+
+```sh
+cargo test --workspace    # contracts (needs the build above)
+npm test                  # command line
 ```
 
 Agents and step-by-step setup: [AGENTS.md](AGENTS.md).
+
+### Commands
+
+```sh
+export AIRLOCK_GATE=C...        # your Gate
+export AIRLOCK_SOURCE=alice     # a `stellar keys` identity: the Gate's admin
+node cli/src/main.ts propose --targets C...,C... --wasm-hash <hex> --delay 86400 --checks get=same,version=becomes:u32:2
+node cli/src/main.ts status --id 1
+node cli/src/main.ts launch --id 1
+node cli/src/main.ts cancel --id 1
+```
+
+`node cli/src/main.ts --help` lists every option. `--json` prints JSON.
 
 ---
 
@@ -49,7 +76,7 @@ A FAIL is not a failed transaction: the launch succeeds, nothing changes on the 
 | `… + 99` | after the upgrade the target could no longer be upgraded |
 | `2` | the drill did not return a verdict |
 
-Two ways to hold upgrade rights: **gated** (the target's upgrader is the Gate, so no upgrade can skip the waiting period and the drill) or **signer** (the upgrader is an account that signs the launch transaction; the target is not changed). Targets with an `upgrade(new_wasm_hash, operator)` function, like OpenZeppelin's `Upgradeable`, are called with `WithOperator(..)`.
+Two ways to hold upgrade rights: **gated** (the target's upgrader is the Gate, so no upgrade can skip the waiting period and the drill) or **signer** (the upgrader is the Gate's admin account, which signs the launch transaction; the target is not changed, but that account can still upgrade without the Gate). Signer mode is `launch --upgrader-signs`. Testnet, on a Gate from an earlier demo run ([`CDIIFAHL…`](https://stellar.expert/explorer/testnet/contract/CDIIFAHLP5PB5BKA5JQ6YHN4OX6KSFDIGARLX2DI7WC3NKJ7KSTXZV6Y)): lost-field version FAIL [`3c21aff0…`](https://stellar.expert/explorer/testnet/tx/3c21aff0e64bdbea0330fa617629c717fa78873a8ebd4060ede402aeebe5a748), good version PASS [`36f8a019…`](https://stellar.expert/explorer/testnet/tx/36f8a019154663e6cf51b4927bbad5e62995d91147342c73ea101028a466d5cb). Targets with an `upgrade(new_wasm_hash, operator)` function, like OpenZeppelin's `Upgradeable`, are called with `WithOperator(..)`.
 
 ## Measured limits
 

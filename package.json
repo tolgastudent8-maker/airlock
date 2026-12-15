@@ -16,7 +16,8 @@
     "test:contracts": "cargo test --workspace",
     "test": "node --test \"cli/test/*.test.ts\"",
     "typecheck": "tsc --noEmit -p cli",
-    "airlock": "node cli/src/main.ts"
+    "airlock": "node cli/src/main.ts",
+    "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"
